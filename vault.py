@@ -140,6 +140,21 @@ def log_blood_test(analysis: str):
         _local_append(_LOCAL_VAULT / rel, content)
 
 
+def log_goal(goal: str):
+    rel = f"goals/daily/{_today()}.md"
+    entry = f"- [ ] {_now()} — {goal}\n"
+    header = f"---\ntype: goal\ndomain: goals\ntags: [daily]\ncreated: {_today()}\nupdated: {_today()}\nstatus: active\nsources: [telegram-bot]\n---\n\n# Daily Goals — {_today()}\n\n"
+    if USE_GITHUB:
+        existing = _gh_read(rel)
+        _gh_write(rel, (existing or header) + entry, f"goal: {goal}")
+    else:
+        path = _LOCAL_VAULT / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not path.exists():
+            _local_append(path, header)
+        _local_append(path, entry)
+
+
 def get_active_goals() -> str:
     if USE_GITHUB:
         try:

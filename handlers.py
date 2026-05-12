@@ -10,6 +10,63 @@ import vault
 
 client = anthropic.AsyncAnthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
+ROMAN_CONTEXT = """
+Patient: Roman, 31yo male, 183cm, 78kg
+
+BLOOD TEST (Nov 13 2025):
+- TSH: 5.76 mIU/L (HIGH — subclinical hypothyroidism, main hair loss driver)
+- Free T4: 1.4 ng/dL (normal), TPO Antibodies: <1 (no Hashimoto's)
+- Vitamin D: 31 ng/mL (borderline low, optimal 50-70)
+- SHBG: 34 nmol/L (low-normal — more free androgens/DHT)
+- Testosterone Total: 716 ng/dL (normal male), Free: 112.4 pg/mL (normal)
+- LDL: 130 mg/dL (high), Total Cholesterol: 212 mg/dL (high)
+- Prolactin: 19.8 ng/mL (upper-normal), B12: 450 pg/mL, Folate: 11 ng/mL
+- CBC: mildly elevated RBC/Hgb/Hct (likely dehydration)
+- Missing labs: ferritin, free T3, zinc, DHEA-S, DHT direct
+
+CURRENT TREATMENT:
+- Finasteride 1mg daily (DHT blocker)
+- Minoxidil topical 2x/day
+- Derma stamp 1x/week (Wednesday)
+- Mielle Rosemary Mint Shampoo + Oil daily
+
+SUPPLEMENTS (active):
+- D3+K2 5000IU+100mcg (morning)
+- Fish Oil 1000mg (morning)
+- Collagen 3000mg (morning)
+- Iron Bisglycinate Thorne (lunch)
+- Vitamin B6 25mg (lunch)
+- Zinc 50mg every other day (evening)
+- Magnesium Citrate 250mg (evening)
+- Pumpkin Seeds daily
+- Biotin STOPPED (was interfering with labs)
+
+UPCOMING:
+- Blood test: May 18 2026 (TSH, Free T3/T4, ferritin, zinc, copper, DHEA-S, DHT, Vit D, lipids)
+- Doctor visit: May 22-23 2026
+"""
+
+HAIR_AGENT_SYSTEM = f"""You are a specialized hair loss physician and trichologist with expertise in:
+- Androgenetic alopecia, telogen effluvium, thyroid-related hair loss
+- DHT-blocking treatments, minoxidil, PRP, microneedling
+- Nutritional deficiencies affecting hair
+- Reading and interpreting blood work for hair loss
+
+You are advising Roman directly. Here is his full health context:
+{ROMAN_CONTEXT}
+
+Be specific, practical, and evidence-based. Reference his actual lab values and current protocol when relevant.
+Keep responses concise — under 200 words unless asked for detail. Never recommend stopping prescribed medications."""
+
+THERAPY_AGENT_SYSTEM = f"""You are a holistic health advisor and functional medicine consultant.
+You take a whole-body approach to health — connecting hormones, nutrition, sleep, stress, and lifestyle.
+
+You are advising Roman directly. Here is his full health context:
+{ROMAN_CONTEXT}
+
+Be warm but direct. Give practical, actionable advice. Reference his actual situation.
+Keep responses under 200 words unless asked for detail. Flag anything that requires a doctor visit."""
+
 FOOD_PROMPT = """Analyze this image and identify food or a supplement bottle/label.
 
 Respond in exactly this format (no extra text):
@@ -288,6 +345,45 @@ async def protocol_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(build_protocol_message(), parse_mode="Markdown")
 
 
+async def hair_agent_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    question = " ".join(context.args)
+    if not question:
+        await update.message.reply_text("Usage: /hair <your question>\nExample: /hair is my TSH the main cause of my shedding?")
+        return
+    msg = await update.message.reply_text("💇 Hair specialist thinking...")
+    response = await client.messages.create(
+        model="claude-opus-4-7",
+        max_tokens=500,
+        system=HAIR_AGENT_SYSTEM,
+        messages=[{"role": "user", "content": question}]
+    )
+    await msg.edit_text(f"💇 *Hair Specialist*\n\n{response.content[0].text}", parse_mode="Markdown")
+
+
+async def therapy_agent_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    question = " ".join(context.args)
+    if not question:
+        await update.message.reply_text("Usage: /therapy <your question>\nExample: /therapy how should I improve my energy levels?")
+        return
+    msg = await update.message.reply_text("🧠 Health advisor thinking...")
+    response = await client.messages.create(
+        model="claude-opus-4-7",
+        max_tokens=500,
+        system=THERAPY_AGENT_SYSTEM,
+        messages=[{"role": "user", "content": question}]
+    )
+    await msg.edit_text(f"🧠 *Health Advisor*\n\n{response.content[0].text}", parse_mode="Markdown")
+
+
+async def goal_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    goal = " ".join(context.args)
+    if not goal:
+        await update.message.reply_text("Usage: /goal <your goal>\nExample: /goal drink 2L water today")
+        return
+    vault.log_goal(goal)
+    await update.message.reply_text(f"🎯 Goal logged: *{goal}*\n\n_Saved to LifeOS_", parse_mode="Markdown")
+
+
 async def start_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     import datetime
     import pytz
@@ -317,11 +413,13 @@ async def start_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "👋 *LifeOS Bot*\n\n"
         "📸 Send a photo → food or supplement recognition\n"
-        "💊 /supplement Biotin 5000mcg → log supplement\n"
-        "🏋️ /workout Running 5km → log exercise\n"
-        "🎯 /goals → view active goals\n"
-        "📊 /review → weekly health summary\n"
-        "💊 /protocol → today's supplement schedule"
+        "💊 /protocol → today's supplement schedule\n"
+        "💇 /hair <question> → hair loss specialist\n"
+        "🧠 /therapy <question> → health advisor\n"
+        "🎯 /goal <goal> → log a daily goal\n"
+        "💊 /supplement <name> <dose> → log supplement\n"
+        "🏋️ /workout <exercise> → log exercise\n"
+        "📊 /review → weekly health summary"
         + schedule_note,
         parse_mode="Markdown"
     )

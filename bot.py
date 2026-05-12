@@ -31,7 +31,8 @@ def main():
     from handlers import (
         start_handler, photo_handler, supplement_handler,
         workout_handler, goals_handler, review_handler,
-        bloodtest_handler, protocol_handler
+        bloodtest_handler, protocol_handler,
+        hair_agent_handler, therapy_agent_handler, goal_handler
     )
 
     token = os.getenv("TELEGRAM_TOKEN")
@@ -60,6 +61,9 @@ def main():
     app.add_handler(CommandHandler("review", review_handler))
     app.add_handler(CommandHandler("bloodtest", bloodtest_handler))
     app.add_handler(CommandHandler("protocol", protocol_handler))
+    app.add_handler(CommandHandler("hair", hair_agent_handler))
+    app.add_handler(CommandHandler("therapy", therapy_agent_handler))
+    app.add_handler(CommandHandler("goal", goal_handler))
     app.add_handler(MessageHandler(filters.PHOTO, photo_handler))
 
     logging.info("LifeOS bot started")
