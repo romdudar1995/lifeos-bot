@@ -1,0 +1,4 @@
+.env
+chat_id.txt
+__pycache__/
+*.pyc
